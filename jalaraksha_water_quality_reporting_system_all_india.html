@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JalaRaksha — Water Quality Reporting System (1BCP308)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .hero-gradient {
+      background: linear-gradient(135deg, #0B3B60 0%, #0E5A71 55%, #0F766E 100%);
+    }
+    .tab-btn-active {
+      background-color: #0B3B60;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(11, 59, 96, 0.25);
+    }
+    .tab-btn-inactive {
+      background-color: #ffffff;
+      color: #334155;
+    }
+    .tab-btn-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0B3B60;
+    }
+    /* Custom scrollbar for responsive tables */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box (No alert() used) -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-xl shadow-xl border px-4 py-3 text-sm font-medium transition-all duration-300"></div>
+
+  <!-- Confirmation Modal for Submitted Complaint -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 text-center">
+      <div class="mx-auto mb-4 w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3 class="text-xl font-bold text-slate-900 mb-1" data-i18n="modal_title">Complaint Submitted!</h3>
+      <p class="text-sm text-slate-600 mb-4" data-i18n="modal_desc">Your water quality report has been logged successfully. Please save your tracking ID below:</p>
+      <div class="bg-slate-100 border border-slate-200 rounded-xl py-3 px-4 mb-5 flex items-center justify-between gap-2">
+        <span id="modalTrackingId" class="font-mono text-lg font-extrabold text-[#0B3B60] tracking-wide">WQ-IN-2026-000</span>
+        <button type="button" onclick="copyTrackingId()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#0F766E] text-white hover:bg-[#0d625b] transition">Copy</button>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2 justify-center">
+        <button type="button" onclick="trackFromModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-[#0B3B60] text-white font-semibold text-sm hover:bg-[#082c48] transition" data-i18n="btn_track_now">Track Now</button>
+        <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition" data-i18n="btn_close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hero Header -->
+  <header class="hero-gradient text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10">
+      <!-- Top Bar: Brand + Language Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-white/15">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/25">
+            <svg class="w-6 h-6 text-teal-200" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            </svg>
+          </div>
+          <div>
+            <div class="text-lg font-extrabold tracking-tight leading-none">JalaRaksha</div>
+            <div class="text-xs text-teal-100/90 font-medium mt-0.5">All-India Water Quality Portal</div>
+          </div>
+        </div>
+
+        <!-- Trilingual Switcher -->
+        <div class="flex items-center bg-slate-900/35 p-1 rounded-xl border border-white/15 text-xs font-semibold">
+          <button type="button" data-lang="en" onclick="setLanguage('en')" class="lang-btn px-3 py-1.5 rounded-lg bg-white text-[#0B3B60] shadow-sm transition">EN</button>
+          <button type="button" data-lang="hi" onclick="setLanguage('hi')" class="lang-btn px-3 py-1.5 rounded-lg text-white/90 hover:bg-white/10 transition">हिन्दी</button>
+          <button type="button" data-lang="kn" onclick="setLanguage('kn')" class="lang-btn px-3 py-1.5 rounded-lg text-white/90 hover:bg-white/10 transition">ಕನ್ನಡ</button>
+        </div>
+      </div>
+
+      <!-- Hero Copy & CTA -->
+      <div class="mt-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold tracking-wide uppercase text-teal-100 mb-3">
+            <span>VTU 1BCP308</span> • <span>Topic #54</span> • <span>SDG 6</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight" data-i18n="hero_title">
+            Water Quality Reporting System for a Village / Ward
+          </h1>
+          <p class="mt-2.5 text-sm sm:text-base text-slate-100/90 leading-relaxed" data-i18n="hero_subtitle">
+            Report contaminated drinking water, pipe leakages, or supply issues across any Indian State, UT, District, Village, or Ward using PIN code auto-fill and track resolution in real time.
+          </p>
+        </div>
+        <div class="shrink-0">
+          <button type="button" onclick="switchTab('report')" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-400 text-slate-950 font-bold text-sm hover:bg-teal-300 shadow-lg transition">
+            <span>+</span>
+            <span data-i18n="hero_cta">Report an Issue</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Statistics Cards -->
+      <div class="mt-7 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4">
+          <div class="text-xs font-medium text-teal-100" data-i18n="stat_total">Total Reports</div>
+          <div id="statTotal" class="mt-1 text-2xl sm:text-3xl font-extrabold">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 backdrop-blur border border-amber-300/40 p-4">
+          <div class="text-xs font-medium text-amber-200" data-i18n="stat_pending">Pending</div>
+          <div id="statPending" class="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-300">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 backdrop-blur border border-sky-300/40 p-4">
+          <div class="text-xs font-medium text-sky-200" data-i18n="stat_progress">In Progress</div>
+          <div id="statProgress" class="mt-1 text-2xl sm:text-3xl font-extrabold text-sky-300">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 backdrop-blur border border-emerald-300/40 p-4">
+          <div class="text-xs font-medium text-emerald-200" data-i18n="stat_resolved">Resolved</div>
+          <div id="statResolved" class="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-300">0</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Navigation Tabs -->
+  <nav class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-6 z-10">
+    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-1.5 grid grid-cols-2 md:grid-cols-4 gap-1.5">
+      <button type="button" data-tab="report" onclick="switchTab('report')" class="tab-btn tab-btn-active flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+        <span data-i18n="tab_report">Report Issue</span>
+      </button>
+      <button type="button" data-tab="track" onclick="switchTab('track')" class="tab-btn tab-btn-inactive flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        <span data-i18n="tab_track">Track Status</span>
+      </button>
+      <button type="button" data-tab="admin" onclick="switchTab('admin')" class="tab-btn tab-btn-inactive flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+        <span data-i18n="tab_admin">Admin Dashboard</span>
+      </button>
+      <button type="button" data-tab="guide" onclick="switchTab('guide')" class="tab-btn tab-btn-inactive flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+        <span data-i18n="tab_guide">Safe Water Guide</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- ==================== TAB 1: REPORT ISSUE ==================== -->
+    <section id="panel-report" class="tab-panel">
+      <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+        <div class="mb-6">
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900" data-i18n="form_heading">Submit a Water Quality Complaint</h2>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="form_subheading">Use the All-India 6-digit PIN Code lookup or select your location manually. All lists are sorted alphabetically (A–Z).</p>
+        </div>
+
+        <form id="complaintForm" onsubmit="handleFormSubmit(event)" class="space-y-6">
+          <!-- Highlighted 6-Digit PIN Code Auto-Fill Box -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50 to-teal-50 border border-teal-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <label for="pinCodeInput" class="text-sm font-bold text-[#0B3B60] flex items-center gap-2">
+                <svg class="w-4 h-4 text-[#0F766E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                <span data-i18n="pin_label">6-Digit Indian PIN Code Auto-Fill (All-India Villages)</span>
+              </label>
+              <span class="text-[11px] font-medium text-teal-800 bg-teal-100/80 px-2.5 py-0.5 rounded-full w-fit">India Post API</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input type="text" id="pinCodeInput" maxlength="6" inputmode="numeric" placeholder="e.g., 583111 (Hirekerur), 563101 (Kolar), 560001"
+                class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+              <button type="button" id="findVillagesBtn" onclick="fetchLocationByPin()"
+                class="px-5 py-2.5 rounded-xl bg-[#0B3B60] text-white text-sm font-semibold hover:bg-[#082c48] transition shrink-0 flex items-center justify-center gap-2">
+                <span data-i18n="btn_find_villages">Find Villages</span>
+              </button>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-500">Quick try:</span>
+              <button type="button" onclick="tryPin('581111')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B3B60] font-medium hover:bg-slate-50">581111</button>
+              <button type="button" onclick="tryPin('563101')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B3B60] font-medium hover:bg-slate-50">563101</button>
+              <button type="button" onclick="tryPin('560001')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B3B60] font-medium hover:bg-slate-50">560001</button>
+              <button type="button" onclick="tryPin('411001')" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B3B60] font-medium hover:bg-slate-50">411001</button>
+            </div>
+            <p id="pinStatus" class="text-xs mt-2 font-medium text-slate-600"></p>
+          </div>
+
+          <!-- Area Type Toggle -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="text-sm font-semibold text-slate-800" data-i18n="area_type_label">Area Type</div>
+              <div class="text-xs text-slate-500">Choose Rural (Village / Gram Panchayat) or Urban (City / Ward)</div>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-200/80 p-1 w-full sm:w-auto">
+              <button type="button" id="areaRuralBtn" onclick="setAreaType('Rural')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold bg-[#0B3B60] text-white shadow-sm transition">
+                Rural (Village / GP)
+              </button>
+              <button type="button" id="areaUrbanBtn" onclick="setAreaType('Urban')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-900 transition">
+                Urban (City / Ward)
+              </button>
+            </div>
+          </div>
+
+          <!-- Cascading Location Selectors -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="stateSelect" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_state">State / UT (A–Z)</span> <span class="text-red-500">*</span></label>
+              <select id="stateSelect" required onchange="onStateChange()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]"></select>
+            </div>
+            <div>
+              <label for="districtInput" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_district">District (A–Z)</span> <span class="text-red-500">*</span></label>
+              <input list="districtList" id="districtInput" required placeholder="Select or type district"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+              <datalist id="districtList"></datalist>
+            </div>
+            <div>
+              <label for="talukInput" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_taluk">Taluk / Block</span> <span class="text-red-500">*</span></label>
+              <input type="text" id="talukInput" required placeholder="e.g., Hirekerur, Bangarapet"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+            </div>
+            <div>
+              <label for="villageSelect" class="block text-xs font-semibold text-slate-700 mb-1.5"><span id="villageLabel" data-i18n="lbl_village">Village / GP / Ward</span> <span class="text-red-500">*</span></label>
+              <select id="villageSelect" onchange="onVillageSelectChange()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]">
+                <option value="__MANUAL__">-- Type Village / Ward Manually --</option>
+              </select>
+              <input type="text" id="villageManualInput" placeholder="Enter Village / GP / Ward name"
+                class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+            </div>
+          </div>
+
+          <!-- Reporter Info -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="reporterName" class="block text-xs font-semibold text-slate-700 mb-1.5" data-i18n="lbl_name">Citizen Name (Optional)</label>
+              <input type="text" id="reporterName" placeholder="e.g., Ramesh Kulkarni"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+            </div>
+            <div>
+              <label for="reporterPhone" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_phone">Phone Number (10-digit)</span> <span class="text-red-500">*</span></label>
+              <input type="tel" id="reporterPhone" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+            </div>
+          </div>
+
+          <!-- Landmark & Issue Details -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="landmarkInput" class="block text-xs font-semibold text-slate-700 mb-1.5" data-i18n="lbl_landmark">Street / Landmark</label>
+              <input type="text" id="landmarkInput" placeholder="e.g., Near Govt Primary School"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]" />
+            </div>
+            <div>
+              <label for="issueCategory" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_category">Issue Category (A–Z)</span> <span class="text-red-500">*</span></label>
+              <select id="issueCategory" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]"></select>
+            </div>
+            <div>
+              <label for="severityLevel" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_severity">Severity Level</span> <span class="text-red-500">*</span></label>
+              <select id="severityLevel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]">
+                <option value="Low">Low (Minor issue)</option>
+                <option value="Medium" selected>Medium (Noticeable issue)</option>
+                <option value="High">High (Urgent repair needed)</option>
+                <option value="Critical">Critical (Health hazard / Sewage)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div>
+            <label for="issueDesc" class="block text-xs font-semibold text-slate-700 mb-1.5"><span data-i18n="lbl_desc">Issue Description</span> <span class="text-red-500">*</span></label>
+            <textarea id="issueDesc" required rows="3" placeholder="Describe when the issue started, affected houses, color/smell of water..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F766E]"></textarea>
+          </div>
+
+          <!-- Photo Upload & GPS Auto-Detect -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Photo Evidence -->
+            <div class="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50">
+              <div class="text-xs font-semibold text-slate-700 mb-2" data-i18n="lbl_photo">Upload Photo Evidence (Optional)</div>
+              <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoUpload(event)"
+                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#0B3B60] file:text-white hover:file:bg-[#082c48]" />
+              <div id="photoPreviewContainer" class="hidden mt-3 relative inline-block">
+                <img id="photoPreview" src="" alt="Preview" class="h-24 w-auto rounded-lg border border-slate-200 object-cover" />
+                <button type="button" onclick="clearPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow">×</button>
+              </div>
+            </div>
+
+            <!-- GPS Coordinates -->
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-700 mb-1" data-i18n="lbl_gps">GPS Coordinates (Auto-Detect)</div>
+                <p id="gpsDisplay" class="text-xs text-slate-500 font-mono">Not captured yet. Click the button to attach location.</p>
+              </div>
+              <button type="button" onclick="detectGPS()" class="mt-3 w-fit inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F766E] text-white text-xs font-semibold hover:bg-[#0d625b] transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06z" /></svg>
+                <span data-i18n="btn_gps">Auto-Detect Location</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Actions -->
+          <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-200">
+            <button type="button" onclick="resetForm()" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200 transition" data-i18n="btn_reset">Reset</button>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#0B3B60] text-white text-sm font-bold hover:bg-[#082c48] shadow-md transition inline-flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
+              <span data-i18n="btn_submit">Submit Complaint</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TRACK STATUS ==================== -->
+    <section id="panel-track" class="tab-panel hidden">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900" data-i18n="track_heading">Track Your Complaint Status</h2>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="track_subheading">Enter your unique Complaint ID (e.g., WQ-IN-2026-101) to view real-time progress and officer remarks.</p>
+
+          <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
+            <input type="text" id="trackInput" placeholder="ENTER COMPLAINT ID (E.G., WQ-IN-2026-101)"
+              class="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#0B3B60]" />
+            <button type="button" onclick="trackComplaint()" class="px-6 py-3 rounded-xl bg-[#0B3B60] text-white text-sm font-bold hover:bg-[#082c48] transition shrink-0" data-i18n="btn_check_status">
+              Check Status
+            </button>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-slate-500">Try sample IDs:</span>
+            <button type="button" onclick="quickTrack('WQ-IN-2026-101')" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono font-semibold text-[#0B3B60] hover:bg-slate-200">WQ-IN-2026-101</button>
+            <button type="button" onclick="quickTrack('WQ-IN-2026-102')" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono font-semibold text-[#0B3B60] hover:bg-slate-200">WQ-IN-2026-102</button>
+            <button type="button" onclick="quickTrack('WQ-IN-2026-103')" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono font-semibold text-[#0B3B60] hover:bg-slate-200">WQ-IN-2026-103</button>
+          </div>
+        </div>
+
+        <!-- Track Result Card -->
+        <div id="trackResult" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ADMIN DASHBOARD ==================== -->
+    <section id="panel-admin" class="tab-panel hidden space-y-6">
+      <!-- Top Row: Canvas Chart + Action Center -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900" data-i18n="chart_title">Reported Issues by Category</h2>
+              <p class="text-xs text-slate-500">Live breakdown of all water quality complaints across India</p>
+            </div>
+            <button type="button" onclick="exportCSV()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F766E] text-white text-xs font-bold hover:bg-[#0d625b] shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+              <span data-i18n="btn_export_csv">Export CSV</span>
+            </button>
+          </div>
+          <div class="w-full h-64 relative">
+            <canvas id="categoryChart" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- Action Center -->
+        <div class="hero-gradient text-white rounded-2xl shadow-md p-6 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-200 mb-1">Jal Jeevan Mission / Local Body</div>
+            <h3 class="text-xl font-extrabold mb-2">Action Center</h3>
+            <p class="text-sm text-slate-100/90 leading-relaxed">
+              Filter complaints by State, District, Area Type, or Status. Update statuses and add official remarks inline below.
+            </p>
+          </div>
+          <div class="mt-6">
+            <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+              <span>Resolution Rate</span>
+              <span id="resolutionRateText" class="text-teal-200 font-bold">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+              <div id="resolutionRateBar" class="h-full bg-teal-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div id="filteredCountText" class="mt-3 text-xs text-slate-200/90">Showing 0 records</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters & Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input type="text" id="adminSearch" oninput="renderAdminTable()" placeholder="Search ID, village, name..."
+            class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0B3B60]" />
+          <select id="filterState" onchange="renderAdminTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0B3B60]">
+            <option value="">All States / UTs (A–Z)</option>
+          </select>
+          <select id="filterDistrict" onchange="renderAdminTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0B3B60]">
+            <option value="">All Districts (A–Z)</option>
+          </select>
+          <select id="filterStatus" onchange="renderAdminTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0B3B60]">
+            <option value="">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <select id="filterArea" onchange="renderAdminTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#0B3B60]">
+            <option value="">All Areas</option>
+            <option value="Rural">Rural (Village / GP)</option>
+            <option value="Urban">Urban (City / Ward)</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-left border-collapse min-w-[900px]">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200">
+                <th class="px-4 py-3">ID / Date</th>
+                <th class="px-4 py-3">Location (State • District • Village)</th>
+                <th class="px-4 py-3">Issue & Severity</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 w-72">Officer Remarks & Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody" class="divide-y divide-slate-200 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SAFE WATER GUIDE ==================== -->
+    <section id="panel-guide" class="tab-panel hidden space-y-6">
+      <div class="text-center max-w-2xl mx-auto mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold mb-2">SDG 6: Clean Water & Sanitation</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900" data-i18n="guide_heading">Safe Water Awareness Guide</h2>
+        <p class="text-sm text-slate-600 mt-1">Simple, effective household practices to ensure safe drinking water and prevent waterborne diseases.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" /></svg>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base mb-2">1. Boiling Water</h3>
+          <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+            <li>Bring water to a rolling boil for at least 1–3 minutes.</li>
+            <li>Kills bacteria, viruses, and disease-causing parasites.</li>
+            <li>Cool naturally in a clean, covered vessel before drinking.</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base mb-2">2. Chlorination</h3>
+          <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+            <li>Use certified chlorine tablets or liquid disinfectant.</li>
+            <li>Add 1 tablet per 20 liters of clear drinking water.</li>
+            <li>Wait 30 minutes before consumption to ensure safety.</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base mb-2">3. Tank Cleaning</h3>
+          <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+            <li>Drain and scrub overhead and sump tanks every 6 months.</li>
+            <li>Disinfect using bleaching powder solution properly.</li>
+            <li>Keep tank lids tightly sealed to prevent pests and dust.</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition">
+          <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base mb-2">4. Safe Storage</h3>
+          <ul class="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
+            <li>Store drinking water in clean, narrow-necked containers.</li>
+            <li>Use a long-handled ladle instead of dipping hands/cups.</li>
+            <li>Keep water containers elevated off the floor.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Emergency Helpline Banner -->
+      <div class="hero-gradient rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <svg class="w-7 h-7 text-teal-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+          </div>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-teal-200">Emergency Water Quality Helpline</div>
+            <div class="text-2xl sm:text-3xl font-extrabold mt-0.5">Jal Jeevan Mission Helpline: 1916</div>
+            <p class="text-xs sm:text-sm text-slate-100/90 mt-1">Report urgent contamination, sewage mixing, or major pipeline bursts immediately. Available 24/7 across Karnataka &amp; India.</p>
+          </div>
+        </div>
+        <a href="tel:1916" class="px-6 py-3 rounded-xl bg-white text-[#0B3B60] font-bold text-sm hover:bg-teal-50 shadow-md transition shrink-0">
+          Call 1916 Now
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div><strong>JalaRaksha</strong> — Water Quality Reporting System for a Village / Ward</div>
+      <div>VTU Community Project (1BCP308, Topic #54) • SDG 6</div>
+    </div>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'jalaraksha_complaints_v2';
+    let currentAreaType = 'Rural';
+    let currentPhotoBase64 = '';
+    let currentGPS = '';
+    let currentLang = 'en';
+
+    // All 28 States and 8 Union Territories sorted alphabetically (A-Z)
+    const ALL_STATES_UTS = [
+      "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam",
+      "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu",
+      "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir",
+      "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh",
+      "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha",
+      "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
+      "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"
+    ].sort((a, b) => a.localeCompare(b));
+
+    // Pre-populated districts for quick selection (Full Karnataka list + key national districts)
+    const DISTRICTS_BY_STATE = {
+      "Karnataka": [
+        "Bagalkot", "Ballari", "Belagavi", "Bengaluru Rural", "Bengaluru Urban", "Bidar",
+        "Chamarajanagar", "Chikkaballapur", "Chikkamagaluru", "Chitradurga", "Dakshina Kannada",
+        "Davanagere", "Dharwad", "Gadag", "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar",
+        "Koppal", "Mandya", "Mysuru", "Raichur", "Ramanagara", "Shivamogga", "Tumakuru",
+        "Udupi", "Uttara Kannada", "Vijayanagara", "Vijayapura", "Yadgir"
+      ].sort((a, b) => a.localeCompare(b)),
+      "Kerala": ["Ernakulam", "Kannur", "Kollam", "Kozhikode", "Thiruvananthapuram", "Thrissur"].sort((a, b) => a.localeCompare(b)),
+      "Maharashtra": ["Aurangabad", "Mumbai City", "Nagpur", "Nashik", "Pune", "Thane"].sort((a, b) => a.localeCompare(b)),
+      "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai", "Salem", "Tiruchirappalli", "Vellore"].sort((a, b) => a.localeCompare(b)),
+      "Uttar Pradesh": ["Agra", "Kanpur Nagar", "Lucknow", "Noida", "Prayagraj", "Varanasi"].sort((a, b) => a.localeCompare(b))
+    };
+
+    // Issue Categories sorted alphabetically (A-Z)
+    const ISSUE_CATEGORIES = [
+      "Chemical Taste",
+      "Foul Smell",
+      "Low Pressure",
+      "Muddy Water",
+      "No Supply",
+      "Pipe Leakage",
+      "Sewage Mixing"
+    ].sort((a, b) => a.localeCompare(b));
+
+    // Trilingual Dictionary (EN / HI / KN)
+    const I18N = {
+      en: {
+        hero_title: "Water Quality Reporting System for a Village / Ward",
+        hero_subtitle: "Report contaminated drinking water, pipe leakages, or supply issues across any Indian State, UT, District, Village, or Ward using PIN code auto-fill and track resolution in real time.",
+        hero_cta: "Report an Issue",
+        stat_total: "Total Reports",
+        stat_pending: "Pending",
+        stat_progress: "In Progress",
+        stat_resolved: "Resolved",
+        tab_report: "Report Issue",
+        tab_track: "Track Status",
+        tab_admin: "Admin Dashboard",
+        tab_guide: "Safe Water Guide",
+        form_heading: "Submit a Water Quality Complaint",
+        form_subheading: "Use the All-India 6-digit PIN Code lookup or select your location manually. All lists are sorted alphabetically (A–Z).",
+        pin_label: "6-Digit Indian PIN Code Auto-Fill (All-India Villages)",
+        btn_find_villages: "Find Villages",
+        area_type_label: "Area Type",
+        lbl_state: "State / UT (A–Z)",
+        lbl_district: "District (A–Z)",
+        lbl_taluk: "Taluk / Block",
+        lbl_village: "Village / GP / Ward",
+        lbl_name: "Citizen Name (Optional)",
+        lbl_phone: "Phone Number (10-digit)",
+        lbl_landmark: "Street / Landmark",
+        lbl_category: "Issue Category (A–Z)",
+        lbl_severity: "Severity Level",
+        lbl_desc: "Issue Description",
+        lbl_photo: "Upload Photo Evidence (Optional)",
+        lbl_gps: "GPS Coordinates (Auto-Detect)",
+        btn_gps: "Auto-Detect Location",
+        btn_reset: "Reset",
+        btn_submit: "Submit Complaint",
+        track_heading: "Track Your Complaint Status",
+        track_subheading: "Enter your unique Complaint ID (e.g., WQ-IN-2026-101) to view real-time progress and officer remarks.",
+        btn_check_status: "Check Status",
+        chart_title: "Reported Issues by Category",
+        btn_export_csv: "Export CSV",
+        guide_heading: "Safe Water Awareness Guide",
+        modal_title: "Complaint Submitted!",
+        modal_desc: "Your water quality report has been logged successfully. Please save your tracking ID below:",
+        btn_track_now: "Track Now",
+        btn_close: "Close"
+      },
+      hi: {
+        hero_title: "गाँव / वार्ड के लिए जल गुणवत्ता रिपोर्टिंग प्रणाली",
+        hero_subtitle: "पिन कोड ऑटो-फिल का उपयोग करके भारत के किसी भी राज्य, जिले, गाँव या वार्ड में दूषित पानी, पाइप रिसाव या आपूर्ति समस्याओं की रिपोर्ट करें और स्थिति ट्रैक करें।",
+        hero_cta: "समस्या दर्ज करें",
+        stat_total: "कुल शिकायतें",
+        stat_pending: "लंबित",
+        stat_progress: "प्रगति पर",
+        stat_resolved: "हल हो गई",
+        tab_report: "शिकायत दर्ज करें",
+        tab_track: "स्थिति ट्रैक करें",
+        tab_admin: "एडमिन डैशबोर्ड",
+        tab_guide: "सुरक्षित जल गाइड",
+        form_heading: "जल गुणवत्ता शिकायत दर्ज करें",
+        form_subheading: "अखिल भारतीय 6-अंकीय पिन कोड का उपयोग करें या मैन्युअल रूप से अपना स्थान चुनें।",
+        pin_label: "6-अंकीय भारतीय पिन कोड ऑटो-फिल (सभी गाँव)",
+        btn_find_villages: "गाँव खोजें",
+        area_type_label: "क्षेत्र का प्रकार",
+        lbl_state: "राज्य / केंद्र शासित प्रदेश",
+        lbl_district: "ज़िला (A–Z)",
+        lbl_taluk: "तालुका / ब्लॉक",
+        lbl_village: "गाँव / ग्राम पंचायत / वार्ड",
+        lbl_name: "नागरिक का नाम (वैकल्पिक)",
+        lbl_phone: "फ़ोन नंबर (10 अंक)",
+        lbl_landmark: "सड़क / लैंडमार्क",
+        lbl_category: "समस्या श्रेणी",
+        lbl_severity: "गंभीरता स्तर",
+        lbl_desc: "समस्या का विवरण",
+        lbl_photo: "फ़ोटो प्रमाण अपलोड करें (वैकल्पिक)",
+        lbl_gps: "GPS निर्देशांक (ऑटो-डिटेक्ट)",
+        btn_gps: "स्थान स्वतः पहचानें",
+        btn_reset: "रीसेट",
+        btn_submit: "शिकायत सबमिट करें",
+        track_heading: "अपनी शिकायत की स्थिति ट्रैक करें",
+        track_subheading: "वास्तविक समय की स्थिति और अधिकारी की टिप्पणी देखने के लिए अपनी शिकायत आईडी दर्ज करें।",
+        btn_check_status: "स्थिति जांचें",
+        chart_title: "श्रेणी के अनुसार दर्ज शिकायतें",
+        btn_export_csv: "CSV निर्यात करें",
+        guide_heading: "सुरक्षित जल जागरूकता गाइड",
+        modal_title: "शिकायत दर्ज हो गई!",
+        modal_desc: "आपकी शिकायत सफलतापूर्वक दर्ज हो गई है। कृपया अपनी ट्रैकिंग आईडी सुरक्षित रखें:",
+        btn_track_now: "अभी ट्रैक करें",
+        btn_close: "बंद करें"
+      },
+      kn: {
+        hero_title: "ಗ್ರಾಮ / ವಾರ್ಡ್ ನೀರಿನ ಗುಣಮಟ್ಟ ದೂರು ವರದಿ ವ್ಯವಸ್ಥೆ",
+        hero_subtitle: "ಪಿನ್ ಕೋಡ್ ಆಟೋ-ಫಿಲ್ ಬಳಸಿ ಭಾರತದ ಯಾವುದೇ ರಾಜ್ಯ, ಜಿಲ್ಲೆ, ಗ್ರಾಮ ಅಥವಾ ವಾರ್ಡ್‌ನ ನೀರಿನ ಸಮಸ್ಯೆಗಳನ್ನು ವರದಿ ಮಾಡಿ ಮತ್ತು ನೈಜ ಸಮಯದಲ್ಲಿ ಸ್ಥಿತಿಯನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ.",
+        hero_cta: "ದೂರು ಸಲ್ಲಿಸಿ",
+        stat_total: "ಒಟ್ಟು ದೂರುಗಳು",
+        stat_pending: "ಬಾಕಿ ಇವೆ",
+        stat_progress: "ಪ್ರಗತಿಯಲ್ಲಿದೆ",
+        stat_resolved: "ಪರಿಹರಿಸಲಾಗಿದೆ",
+        tab_report: "ದೂರು ಸಲ್ಲಿಸಿ",
+        tab_track: "ಸ್ಥಿತಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+        tab_admin: "ಅಡ್ಮಿನ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+        tab_guide: "ಸುರಕ್ಷಿತ ನೀರು ಮಾರ್ಗದರ್ಶಿ",
+        form_heading: "ನೀರಿನ ಗುಣಮಟ್ಟದ ದೂರು ಸಲ್ಲಿಸಿ",
+        form_subheading: "6-ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ಬಳಸಿ ನಿಮ್ಮ ಗ್ರಾಮವನ್ನು ಹುಡುಕಿ ಅಥವಾ ಕೈಯಾರೆ ಆಯ್ಕೆಮಾಡಿ.",
+        pin_label: "6-ಅಂಕಿಯ ಭಾರತೀಯ ಪಿನ್ ಕೋಡ್ ಆಟೋ-ಫಿಲ್ (ಎಲ್ಲಾ ಗ್ರಾಮಗಳು)",
+        btn_find_villages: "ಗ್ರಾಮಗಳನ್ನು ಹುಡುಕಿ",
+        area_type_label: "ಪ್ರದೇಶದ ಪ್ರಕಾರ",
+        lbl_state: "ರಾಜ್ಯ / ಕೇಂದ್ರಾಡಳಿತ ಪ್ರದೇಶ",
+        lbl_district: "ಜಿಲ್ಲೆ (A–Z)",
+        lbl_taluk: "ತಾಲ್ಲೂಕು / ಬ್ಲಾಕ್",
+        lbl_village: "ಗ್ರಾಮ / ಗ್ರಾಮ ಪಂಚಾಯಿತಿ / ವಾರ್ಡ್",
+        lbl_name: "ನಾಗರಿಕರ ಹೆಸರು (ಐಚ್ಛಿಕ)",
+        lbl_phone: "ಫೋನ್ ಸಂಖ್ಯೆ (10 ಅಂಕಿ)",
+        lbl_landmark: "ಬೀದಿ / ಲ್ಯಾಂಡ್‌ಮಾರ್ಕ್",
+        lbl_category: "ಸಮಸ್ಯೆಯ ವರ್ಗ",
+        lbl_severity: "ತೀವ್ರತೆಯ ಮಟ್ಟ",
+        lbl_desc: "ಸಮಸ್ಯೆಯ ವಿವರಣೆ",
+        lbl_photo: "ಫೋಟೋ ಪುರಾವೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಐಚ್ಛಿಕ)",
+        lbl_gps: "GPS ಸ್ಥಳ (ಆಟೋ-ಡಿಟೆಕ್ಟ್)",
+        btn_gps: "ಸ್ಥಳವನ್ನು ಪತ್ತೆ ಮಾಡಿ",
+        btn_reset: "ರೀಸೆಟ್",
+        btn_submit: "ದೂರು ಸಲ್ಲಿಸಿ",
+        track_heading: "ನಿಮ್ಮ ದೂರಿನ ಸ್ಥಿತಿಯನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+        track_subheading: "ದೂರಿನ ಸ್ಥಿತಿ ಮತ್ತು ಅಧಿಕಾರಿಗಳ ಟಿಪ್ಪಣಿಯನ್ನು ನೋಡಲು ನಿಮ್ಮ ಟ್ರ್ಯಾಕಿಂಗ್ ಐಡಿ ನಮೂದಿಸಿ.",
+        btn_check_status: "ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ",
+        chart_title: "ವರ್ಗವಾರು ದಾಖಲಾದ ದೂರುಗಳು",
+        btn_export_csv: "CSV ರಫ್ತು ಮಾಡಿ",
+        guide_heading: "ಸುರಕ್ಷಿತ ನೀರಿನ ಜಾಗೃತಿ ಮಾರ್ಗದರ್ಶಿ",
+        modal_title: "ದೂರು ಸಲ್ಲಿಸಲಾಗಿದೆ!",
+        modal_desc: "ನಿಮ್ಮ ದೂರು ಯಶಸ್ವಿಯಾಗಿ ದಾಖಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಳಗಿನ ಟ್ರ್ಯಾಕಿಂಗ್ ಐಡಿಯನ್ನು ಉಳಿಸಿ:",
+        btn_track_now: "ಈಗಲೇ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+        btn_close: "ಮುಚ್ಚಿ"
+      }
+    };
+
+    // 12 Pre-seeded India-wide sample complaints
+    const SEED_COMPLAINTS = [
+      { id: "WQ-IN-2026-101", date: "2026-12-17", name: "Basavaraj Patil", phone: "9845123401", areaType: "Rural", state: "Karnataka", district: "Haveri", taluk: "Hirekerur", village: "Chikkerur GP", landmark: "Near Anjaneya Temple", category: "Muddy Water", severity: "High", desc: "Tap water has been brown and muddy since morning rain. Multiple houses affected.", status: "In Progress", remarks: "Valveman inspected main junction. Pipeline flushing scheduled today at 4 PM.", gps: "14.5138° N, 75.3941° E", photo: "" },
+      { id: "WQ-IN-2026-102", date: "2026-12-18", name: "Manjunath Reddy", phone: "9740227890", areaType: "Urban", state: "Karnataka", district: "Kolar", taluk: "Kolar", village: "Ward 4 - Basava Colony", landmark: "Near Kolar Gold Road Cross", category: "Sewage Mixing", severity: "Critical", desc: "Foul sewage smell in drinking water pipeline near drainage crossing.", status: "Pending", remarks: "Awaiting urgent inspection by Junior Engineer.", gps: "13.1372° N, 78.1345° E", photo: "" },
+      { id: "WQ-IN-2026-103", date: "2026-12-15", name: "Kavitha Rao", phone: "9900456712", areaType: "Rural", state: "Karnataka", district: "Kolar", taluk: "Bangarapet", village: "Vemagal GP", landmark: "Opposite Govt School", category: "Pipe Leakage", severity: "Medium", desc: "Continuous leakage at main valve causing low pressure in ward.", status: "Resolved", remarks: "Damaged PVC coupler replaced and pressure restored.", gps: "13.1841° N, 78.0156° E", photo: "" },
+      { id: "WQ-IN-2026-104", date: "2026-12-16", name: "Sneha Deshmukh", phone: "9822764455", areaType: "Urban", state: "Maharashtra", district: "Pune", taluk: "Pune City", village: "Ward 2 - Vidya Nagar", landmark: "Near Shivaji Chowk", category: "Low Pressure", severity: "Medium", desc: "Very weak water pressure on upper floors for 3 consecutive days.", status: "In Progress", remarks: "Booster pump servicing underway.", gps: "18.5204° N, 73.8567° E", photo: "" },
+      { id: "WQ-IN-2026-105", date: "2026-12-14", name: "Karthik Subramanian", phone: "9444123987", areaType: "Urban", state: "Tamil Nadu", district: "Chennai", taluk: "Adyar", village: "Ward 8 - Old Market Area", landmark: "2nd Main Road", category: "Chemical Taste", severity: "High", desc: "Strong chlorine odor and bitter taste noticed since Tuesday.", status: "Resolved", remarks: "Chlorine dosage recalibrated at overhead tank.", gps: "13.0012° N, 80.2565° E", photo: "" },
+      { id: "WQ-IN-2026-106", date: "2026-12-19", name: "Anil Sharma", phone: "9415098765", areaType: "Urban", state: "Uttar Pradesh", district: "Varanasi", taluk: "Varanasi Sadar", village: "Ward 1 - Gandhi Nagar", landmark: "Near Assi Ghat Road", category: "Foul Smell", severity: "High", desc: "Stale odor and yellowish tint in morning supply.", status: "Pending", remarks: "", gps: "25.2896° N, 83.0068° E", photo: "" },
+      { id: "WQ-IN-2026-107", date: "2026-12-13", name: "Meena Nair", phone: "9847011223", areaType: "Rural", state: "Kerala", district: "Ernakulam", taluk: "Kanayannur", village: "Ward 5 - Shanti Layout", landmark: "Near Panchayat Hall", category: "Muddy Water", severity: "Medium", desc: "Turbid water after pipeline maintenance work.", status: "Resolved", remarks: "Line flushed; water tested clear.", gps: "9.9312° N, 76.2673° E", photo: "" },
+      { id: "WQ-IN-2026-108", date: "2026-12-18", name: "Raghavendra K", phone: "9880112233", areaType: "Rural", state: "Karnataka", district: "Haveri", taluk: "Byadgi", village: "Kaginele GP", landmark: "Near Tank Road", category: "No Supply", severity: "High", desc: "No drinking water supplied for the past 48 hours.", status: "Pending", remarks: "Checking borewell motor starter issue.", gps: "14.6660° N, 75.4680° E", photo: "" },
+      { id: "WQ-IN-2026-109", date: "2026-12-12", name: "Prakash Gowda", phone: "9731223344", areaType: "Rural", state: "Karnataka", district: "Mysuru", taluk: "Nanjangud", village: "Hullahalli GP", landmark: "Main Circle", category: "Pipe Leakage", severity: "Medium", desc: "Cracked distribution pipe wasting water on main road.", status: "Resolved", remarks: "Pipe section replaced by GP lineman.", gps: "12.0940° N, 76.5540° E", photo: "" },
+      { id: "WQ-IN-2026-110", date: "2026-12-17", name: "Suresh Patel", phone: "9825011223", areaType: "Urban", state: "Gujarat", district: "Ahmedabad", taluk: "Ahmedabad City", village: "Ward 12 - Navrangpura", landmark: "Near Bus Stand", category: "Low Pressure", severity: "Low", desc: "Morning water flow is noticeably slower than usual.", status: "In Progress", remarks: "Valve adjustment scheduled.", gps: "23.0365° N, 72.5611° E", photo: "" },
+      { id: "WQ-IN-2026-111", date: "2026-12-19", name: "Deepika M", phone: "9611223344", areaType: "Urban", state: "Karnataka", district: "Bengaluru Urban", taluk: "Bengaluru East", village: "Ward 82 - Indiranagar", landmark: "100 Feet Road Cross", category: "Sewage Mixing", severity: "Critical", desc: "Dark water with foul smell coming from morning sump inlet.", status: "Pending", remarks: "Emergency BWSSB team alerted.", gps: "12.9784° N, 77.6408° E", photo: "" },
+      { id: "WQ-IN-2026-112", date: "2026-12-16", name: "Vikram Singh", phone: "9414011223", areaType: "Rural", state: "Rajasthan", district: "Jaipur", taluk: "Sanganer", village: "Goner GP", landmark: "Near Temple Street", category: "Chemical Taste", severity: "Medium", desc: "Salty and metallic taste in handpump and overhead supply.", status: "In Progress", remarks: "TDS sample sent to district lab.", gps: "26.7834° N, 75.8648° E", photo: "" }
+    ];
+
+    // ---------- Storage Helpers ----------
+    function loadComplaints() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_COMPLAINTS));
+          return [...SEED_COMPLAINTS];
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return [...SEED_COMPLAINTS];
+      }
+    }
+
+    function saveComplaints(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    // ---------- Toast Notification ----------
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = 'fixed top-4 right-4 z-50 max-w-sm rounded-xl shadow-xl border px-4 py-3 text-sm font-medium transition-all duration-300';
+      if (type === 'success') {
+        toast.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+      } else if (type === 'error') {
+        toast.classList.add('bg-red-50', 'border-red-300', 'text-red-900');
+      } else {
+        toast.classList.add('bg-sky-50', 'border-sky-300', 'text-sky-900');
+      }
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    // ---------- Language Switcher ----------
+    function setLanguage(lang) {
+      currentLang = lang;
+      const dict = I18N[lang] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        if (btn.getAttribute('data-lang') === lang) {
+          btn.className = 'lang-btn px-3 py-1.5 rounded-lg bg-white text-[#0B3B60] shadow-sm transition';
+        } else {
+          btn.className = 'lang-btn px-3 py-1.5 rounded-lg text-white/90 hover:bg-white/10 transition';
+        }
+      });
+    }
+
+    // ---------- Tab Navigation ----------
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`panel-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.getAttribute('data-tab') === tab) {
+          btn.classList.remove('tab-btn-inactive');
+          btn.classList.add('tab-btn-active');
+        } else {
+          btn.classList.remove('tab-btn-active');
+          btn.classList.add('tab-btn-inactive');
+        }
+      });
+      if (tab === 'admin') {
+        populateAdminFilters();
+        renderAdminTable();
+        setTimeout(drawCategoryChart, 50);
+      }
+    }
+
+    // ---------- Area Type Toggle ----------
+    function setAreaType(type) {
+      currentAreaType = type;
+      const rBtn = document.getElementById('areaRuralBtn');
+      const uBtn = document.getElementById('areaUrbanBtn');
+      if (type === 'Rural') {
+        rBtn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold bg-[#0B3B60] text-white shadow-sm transition';
+        uBtn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-900 transition';
+      } else {
+        uBtn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold bg-[#0B3B60] text-white shadow-sm transition';
+        rBtn.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-900 transition';
+      }
+    }
+
+    // ---------- Initialize Form Dropdowns ----------
+    function initDropdowns() {
+      const stateSelect = document.getElementById('stateSelect');
+      stateSelect.innerHTML = `<option value="">-- Select State / UT (A–Z) --</option>` +
+        ALL_STATES_UTS.map(s => `<option value="${s}">${s}</option>`).join('');
+      stateSelect.value = 'Karnataka';
+      onStateChange();
+
+      const catSelect = document.getElementById('issueCategory');
+      catSelect.innerHTML = `<option value="">-- Select Issue (A–Z) --</option>` +
+        ISSUE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function onStateChange() {
+      const state = document.getElementById('stateSelect').value;
+      const list = document.getElementById('districtList');
+      const districts = DISTRICTS_BY_STATE[state] || [];
+      list.innerHTML = districts.map(d => `<option value="${d}"></option>`).join('');
+    }
+
+    function onVillageSelectChange() {
+      const sel = document.getElementById('villageSelect').value;
+      const manual = document.getElementById('villageManualInput');
+      if (sel === '__MANUAL__') {
+        manual.classList.remove('hidden');
+        manual.required = true;
+      } else {
+        manual.classList.add('hidden');
+        manual.required = false;
+      }
+    }
+
+    // ---------- ALL-INDIA PIN CODE AUTO-FILL API ----------
+    function tryPin(pin) {
+      document.getElementById('pinCodeInput').value = pin;
+      fetchLocationByPin();
+    }
+
+    async function fetchLocationByPin() {
+      const pin = document.getElementById('pinCodeInput').value.trim();
+      const statusEl = document.getElementById('pinStatus');
+      const btn = document.getElementById('findVillagesBtn');
+
+      if (!/^\d{6}$/.test(pin)) {
+        statusEl.textContent = "Please enter a valid 6-digit Indian PIN code.";
+        statusEl.className = "text-xs mt-2 font-semibold text-red-600";
+        return;
+      }
+
+      statusEl.textContent = "Searching India Post directory...";
+      statusEl.className = "text-xs mt-2 font-medium text-[#0B3B60]";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data[0].Status !== "Success" || !data[0].PostOffice) {
+          statusEl.textContent = "PIN code not found. You can still select or type your village manually below.";
+          statusEl.className = "text-xs mt-2 font-semibold text-red-600";
+          btn.disabled = false;
+          return;
+        }
+
+        const offices = data[0].PostOffice;
+        const first = offices[0];
+
+        // Set State/UT (match case or fallback)
+        const stateSelect = document.getElementById('stateSelect');
+        const matchedState = ALL_STATES_UTS.find(s => s.toLowerCase() === (first.State || '').toLowerCase());
+        if (matchedState) {
+          stateSelect.value = matchedState;
+          onStateChange();
+        }
+
+        // Set District & Taluk
+        document.getElementById('districtInput').value = first.District || '';
+        document.getElementById('talukInput').value = (first.Block && first.Block !== 'NA') ? first.Block : (first.Division || first.District || '');
+
+        // Populate Village dropdown strictly sorted A-Z
+        const villageNames = [...new Set(offices.map(o => o.Name))].sort((a, b) => a.localeCompare(b));
+        const villageSelect = document.getElementById('villageSelect');
+        villageSelect.innerHTML =
+          villageNames.map(v => `<option value="${v}">${v}</option>`).join('') +
+          `<option value="__MANUAL__">Other / Type Manually...</option>`;
+        villageSelect.value = villageNames[0];
+        onVillageSelectChange();
+
+        statusEl.textContent = `✓ Found ${villageNames.length} village(s)/post office(s) in ${first.District}, ${first.State} (sorted A–Z).`;
+        statusEl.className = "text-xs mt-2 font-semibold text-emerald-700";
+        showToast(`Loaded ${villageNames.length} locations for PIN ${pin}`, 'success');
+      } catch (err) {
+        statusEl.textContent = "Network error or API unreachable. Please select/type your village manually below.";
+        statusEl.className = "text-xs mt-2 font-semibold text-amber-700";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---------- Photo Upload & GPS ----------
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        currentPhotoBase64 = e.target.result;
+        document.getElementById('photoPreview').src = currentPhotoBase64;
+        document.getElementById('photoPreviewContainer').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhoto() {
+      currentPhotoBase64 = '';
+      document.getElementById('photoInput').value = '';
+      document.getElementById('photoPreviewContainer').classList.add('hidden');
+    }
+
+    function detectGPS() {
+      const gpsDisplay = document.getElementById('gpsDisplay');
+      if (!navigator.geolocation) {
+        gpsDisplay.textContent = "Geolocation is not supported by your browser.";
+        return;
+      }
+      gpsDisplay.textContent = "Detecting GPS coordinates...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentGPS = `${pos.coords.latitude.toFixed(4)}° N, ${pos.coords.longitude.toFixed(4)}° E`;
+          gpsDisplay.textContent = `Captured: ${currentGPS}`;
+          gpsDisplay.className = "text-xs text-emerald-700 font-mono font-semibold";
+          showToast("GPS coordinates attached!", "success");
+        },
+        () => {
+          gpsDisplay.textContent = "Unable to retrieve location (permission denied).";
+          gpsDisplay.className = "text-xs text-amber-700 font-mono";
+        }
+      );
+    }
+
+    // ---------- Form Submit ----------
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const complaints = loadComplaints();
+
+      const selVillage = document.getElementById('villageSelect').value;
+      const village = selVillage === '__MANUAL__'
+        ? document.getElementById('villageManualInput').value.trim()
+        : selVillage;
+
+      if (!village) {
+        showToast("Please select or enter a Village / Ward name.", "error");
+        return;
+      }
+
+      const nextNum = 101 + complaints.length;
+      const trackingId = `WQ-IN-2026-${nextNum}`;
+      const today = new Date().toISOString().split('T')[0];
+
+      const record = {
+        id: trackingId,
+        date: today,
+        name: document.getElementById('reporterName').value.trim() || 'Anonymous Citizen',
+        phone: document.getElementById('reporterPhone').value.trim(),
+        areaType: currentAreaType,
+        state: document.getElementById('stateSelect').value,
+        district: document.getElementById('districtInput').value.trim(),
+        taluk: document.getElementById('talukInput').value.trim(),
+        village: village,
+        landmark: document.getElementById('landmarkInput').value.trim() || 'N/A',
+        category: document.getElementById('issueCategory').value,
+        severity: document.getElementById('severityLevel').value,
+        desc: document.getElementById('issueDesc').value.trim(),
+        status: 'Pending',
+        remarks: 'Awaiting review by local authority.',
+        gps: currentGPS || 'Not captured',
+        photo: currentPhotoBase64
+      };
+
+      complaints.unshift(record);
+      saveComplaints(complaints);
+      updateHeroStats();
+
+      // Show Confirmation Modal
+      document.getElementById('modalTrackingId').textContent = trackingId;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      document.getElementById('confirmModal').classList.add('flex');
+      resetForm();
+    }
+
+    function resetForm() {
+      document.getElementById('complaintForm').reset();
+      document.getElementById('pinStatus').textContent = '';
+      document.getElementById('gpsDisplay').textContent = 'Not captured yet. Click the button to attach location.';
+      document.getElementById('gpsDisplay').className = 'text-xs text-slate-500 font-mono';
+      currentGPS = '';
+      clearPhoto();
+      setAreaType('Rural');
+      document.getElementById('villageSelect').innerHTML = `<option value="__MANUAL__">-- Type Village / Ward Manually --</option>`;
+      onVillageSelectChange();
+      document.getElementById('stateSelect').value = 'Karnataka';
+      onStateChange();
+    }
+
+    function copyTrackingId() {
+      const id = document.getElementById('modalTrackingId').textContent;
+      const temp = document.createElement('textarea');
+      temp.value = id;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Copied ${id}`, 'success');
+    }
+
+    function closeModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      document.getElementById('confirmModal').classList.remove('flex');
+    }
+
+    function trackFromModal() {
+      const id = document.getElementById('modalTrackingId').textContent;
+      closeModal();
+      switchTab('track');
+      quickTrack(id);
+    }
+
+    // ---------- Hero Statistics ----------
+    function updateHeroStats() {
+      const list = loadComplaints();
+      const total = list.length;
+      const pending = list.filter(c => c.status === 'Pending').length;
+      const progress = list.filter(c => c.status === 'In Progress').length;
+      const resolved = list.filter(c => c.status === 'Resolved').length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPending').textContent = pending;
+      document.getElementById('statProgress').textContent = progress;
+      document.getElementById('statResolved').textContent = resolved;
+
+      const rate = total > 0 ? Math.round((resolved / total) * 100) : 0;
+      const rateText = document.getElementById('resolutionRateText');
+      const rateBar = document.getElementById('resolutionRateBar');
+      if (rateText && rateBar) {
+        rateText.textContent = `${rate}%`;
+        rateBar.style.width = `${rate}%`;
+      }
+    }
+
+    // ---------- Tab 2: Track Complaint ----------
+    function quickTrack(id) {
+      document.getElementById('trackInput').value = id;
+      trackComplaint();
+    }
+
+    function getStatusBadge(status) {
+      if (status === 'Resolved') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      if (status === 'In Progress') return 'bg-sky-100 text-sky-800 border-sky-200';
+      return 'bg-amber-100 text-amber-800 border-amber-200';
+    }
+
+    function getSeverityBadge(sev) {
+      if (sev === 'Critical') return 'bg-red-100 text-red-800';
+      if (sev === 'High') return 'bg-orange-100 text-orange-800';
+      if (sev === 'Medium') return 'bg-yellow-100 text-yellow-800';
+      return 'bg-slate-100 text-slate-700';
+    }
+
+    function trackComplaint() {
+      const id = document.getElementById('trackInput').value.trim().toUpperCase();
+      const resultDiv = document.getElementById('trackResult');
+      if (!id) {
+        showToast("Please enter a Complaint Tracking ID.", "error");
+        return;
+      }
+
+      const list = loadComplaints();
+      const item = list.find(c => c.id.toUpperCase() === id);
+
+      resultDiv.classList.remove('hidden');
+      if (!item) {
+        resultDiv.innerHTML = `
+          <div class="bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
+            <p class="text-red-800 font-bold text-base">Complaint ID "${id}" not found.</p>
+            <p class="text-xs text-red-600 mt-1">Please check the ID and try again (e.g., WQ-IN-2026-101).</p>
+          </div>`;
+        return;
+      }
+
+      const step1 = true;
+      const step2 = item.status === 'In Progress' || item.status === 'Resolved';
+      const step3 = item.status === 'Resolved';
+
+      resultDiv.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <div class="text-xs font-mono font-bold text-[#0B3B60]">${item.id}</div>
+              <h3 class="text-xl font-bold text-slate-900 mt-0.5">${item.category} — ${item.village}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Submitted on ${item.date} • ${item.areaType} Area</p>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-bold border ${getStatusBadge(item.status)}">${item.status}</span>
+          </div>
+
+          <!-- 3-Step Visual Timeline -->
+          <div class="relative flex items-center justify-between max-w-xl mx-auto py-4">
+            <div class="absolute top-1/2 left-0 right-0 h-1 bg-slate-200 -translate-y-1/2 -z-0"></div>
+            <div class="absolute top-1/2 left-0 h-1 bg-[#0F766E] -translate-y-1/2 -z-0 transition-all" style="width: ${step3 ? '100%' : step2 ? '50%' : '0%'}"></div>
+
+            <div class="relative z-10 flex flex-col items-center">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${step1 ? 'bg-[#0F766E] text-white' : 'bg-slate-200 text-slate-500'}">1</div>
+              <span class="text-[11px] font-bold mt-2 text-slate-800">Pending</span>
+            </div>
+            <div class="relative z-10 flex flex-col items-center">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${step2 ? 'bg-[#0F766E] text-white' : 'bg-slate-200 text-slate-500'}">2</div>
+              <span class="text-[11px] font-bold mt-2 ${step2 ? 'text-slate-800' : 'text-slate-400'}">In Progress</span>
+            </div>
+            <div class="relative z-10 flex flex-col items-center">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm ${step3 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'}">3</div>
+              <span class="text-[11px] font-bold mt-2 ${step3 ? 'text-emerald-700' : 'text-slate-400'}">Resolved</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="font-bold text-slate-900 mb-1">Complaint &amp; Location Details</div>
+              <div><span class="text-slate-500">State / District:</span> <strong>${item.state}, ${item.district}</strong></div>
+              <div><span class="text-slate-500">Taluk / Village:</span> <strong>${item.taluk} • ${item.village}</strong></div>
+              <div><span class="text-slate-500">Landmark:</span> ${item.landmark}</div>
+              <div><span class="text-slate-500">Severity:</span> <span class="px-2 py-0.5 rounded-md text-xs font-bold ${getSeverityBadge(item.severity)}">${item.severity}</span></div>
+              <div><span class="text-slate-500">GPS:</span> <span class="font-mono text-xs">${item.gps}</span></div>
+              <div><span class="text-slate-500">Description:</span> ${item.desc}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
+              <div class="font-bold text-[#0B3B60] mb-1">Officer Remarks &amp; Evidence</div>
+              <p class="text-slate-700 text-sm">${item.remarks || 'No official remarks updated yet.'}</p>
+              ${item.photo ? `<img src="${item.photo}" alt="Evidence" class="mt-3 rounded-xl border border-slate-200 max-h-48 object-cover" />` : `<div class="mt-3 text-xs text-slate-500 italic">No photo evidence attached.</div>`}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ---------- Tab 3: Admin Dashboard ----------
+    function populateAdminFilters() {
+      const list = loadComplaints();
+      const states = [...new Set(list.map(c => c.state))].sort((a, b) => a.localeCompare(b));
+      const districts = [...new Set(list.map(c => c.district))].sort((a, b) => a.localeCompare(b));
+
+      const fState = document.getElementById('filterState');
+      const curState = fState.value;
+      fState.innerHTML = `<option value="">All States / UTs (A–Z)</option>` + states.map(s => `<option value="${s}">${s}</option>`).join('');
+      fState.value = curState;
+
+      const fDist = document.getElementById('filterDistrict');
+      const curDist = fDist.value;
+      fDist.innerHTML = `<option value="">All Districts (A–Z)</option>` + districts.map(d => `<option value="${d}">${d}</option>`).join('');
+      fDist.value = curDist;
+    }
+
+    function getFilteredComplaints() {
+      const list = loadComplaints();
+      const q = document.getElementById('adminSearch').value.trim().toLowerCase();
+      const st = document.getElementById('filterState').value;
+      const dt = document.getElementById('filterDistrict').value;
+      const status = document.getElementById('filterStatus').value;
+      const area = document.getElementById('filterArea').value;
+
+      return list.filter(c => {
+        if (st && c.state !== st) return false;
+        if (dt && c.district !== dt) return false;
+        if (status && c.status !== status) return false;
+        if (area && c.areaType !== area) return false;
+        if (q) {
+          const hay = `${c.id} ${c.name} ${c.village} ${c.district} ${c.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAdminTable() {
+      const rows = getFilteredComplaints();
+      const tbody = document.getElementById('adminTableBody');
+      document.getElementById('filteredCountText').textContent = `Showing ${rows.length} record(s)`;
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">No complaints match your selected filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(c => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="px-4 py-3 align-top">
+            <div class="font-mono font-bold text-[#0B3B60] text-xs">${c.id}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${c.date}</div>
+            <div class="text-[11px] font-medium text-slate-700 mt-1">${c.name}</div>
+            <div class="text-[10px] text-slate-500">${c.phone}</div>
+          </td>
+          <td class="px-4 py-3 align-top">
+            <div class="font-semibold text-slate-800">${c.state} • ${c.district}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${c.taluk} • <strong>${c.village}</strong></div>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${c.areaType === 'Rural' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}">${c.areaType}</span>
+          </td>
+          <td class="px-4 py-3 align-top max-w-[220px]">
+            <div class="font-bold text-slate-900">${c.category}</div>
+            <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${getSeverityBadge(c.severity)}">${c.severity}</span>
+            <p class="text-[11px] text-slate-600 mt-1.5 line-clamp-2">${c.desc}</p>
+          </td>
+          <td class="px-4 py-3 align-top">
+            <select id="status-${c.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold ${getStatusBadge(c.status)} focus:outline-none">
+              <option value="Pending" ${c.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option value="In Progress" ${c.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option value="Resolved" ${c.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+            </select>
+          </td>
+          <td class="px-4 py-3 align-top">
+            <textarea id="remarks-${c.id}" rows="2" placeholder="Add official remark..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0B3B60]">${c.remarks || ''}</textarea>
+            <button type="button" onclick="saveAdminUpdate('${c.id}')" class="mt-1.5 px-3 py-1 rounded-lg bg-[#0B3B60] text-white text-[11px] font-bold hover:bg-[#082c48] transition">
+              Save Update
+            </button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function saveAdminUpdate(id) {
+      const list = loadComplaints();
+      const idx = list.findIndex(c => c.id === id);
+      if (idx === -1) return;
+
+      list[idx].status = document.getElementById(`status-${id}`).value;
+      list[idx].remarks = document.getElementById(`remarks-${id}`).value.trim();
+      saveComplaints(list);
+      updateHeroStats();
+      renderAdminTable();
+      drawCategoryChart();
+      showToast(`Updated ${id} to "${list[idx].status}"`, 'success');
+    }
+
+    // ---------- HTML5 Canvas Bar Chart ----------
+    function drawCategoryChart() {
+      const canvas = document.getElementById('categoryChart');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = parent.clientWidth || 600;
+      const h = parent.clientHeight || 250;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const list = loadComplaints();
+      const counts = ISSUE_CATEGORIES.map(cat => list.filter(c => c.category === cat).length);
+      const maxVal = Math.max(...counts, 3);
+
+      const colors = ['#0284c7', '#0d9488', '#6366f1', '#0B3B60', '#f59e0b', '#2563eb', '#e11d48'];
+      const padLeft = 36, padRight = 16, padTop = 26, padBottom = 48;
+      const chartW = w - padLeft - padRight;
+      const chartH = h - padTop - padBottom;
+      const barSpace = chartW / ISSUE_CATEGORIES.length;
+      const barW = Math.min(44, barSpace * 0.6);
+
+      // Grid lines
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.font = '11px Inter, sans-serif';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= maxVal; i++) {
+        const y = padTop + chartH - (i / maxVal) * chartH;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+        ctx.fillText(String(i), 12, y + 4);
+      }
+
+      // Bars
+      ISSUE_CATEGORIES.forEach((cat, idx) => {
+        const val = counts[idx];
+        const bh = (val / maxVal) * chartH;
+        const x = padLeft + idx * barSpace + (barSpace - barW) / 2;
+        const y = padTop + chartH - bh;
+
+        ctx.fillStyle = colors[idx % colors.length];
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, bh, [6, 6, 0, 0]);
+        ctx.fill();
+
+        // Value label
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(val), x + barW / 2, y - 6);
+
+        // Short category label
+        ctx.fillStyle = '#475569';
+        ctx.font = '10px Inter, sans-serif';
+        const shortLabel = cat.split(' ')[0];
+        ctx.fillText(shortLabel, x + barW / 2, padTop + chartH + 18);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // ---------- Export CSV ----------
+    function exportCSV() {
+      const rows = getFilteredComplaints();
+      if (!rows.length) {
+        showToast("No records to export.", "error");
+        return;
+      }
+      const headers = ["ID", "Date", "Name", "Phone", "Area Type", "State", "District", "Taluk", "Village/Ward", "Landmark", "Category", "Severity", "Status", "GPS", "Remarks", "Description"];
+      const csvLines = [headers.join(",")];
+      rows.forEach(c => {
+        const vals = [c.id, c.date, c.name, c.phone, c.areaType, c.state, c.district, c.taluk, c.village, c.landmark, c.category, c.severity, c.status, c.gps, c.remarks, c.desc]
+          .map(v => `"${String(v || '').replace(/"/g, '""')}"`);
+        csvLines.push(vals.join(","));
+      });
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `JalaRaksha_Complaints_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("CSV exported successfully!", "success");
+    }
+
+    // ---------- Boot ----------
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('panel-admin').classList.contains('hidden')) {
+        drawCategoryChart();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initDropdowns();
+      updateHeroStats();
+      populateAdminFilters();
+      renderAdminTable();
+    });
+  </script>
+</body>
+</html>
